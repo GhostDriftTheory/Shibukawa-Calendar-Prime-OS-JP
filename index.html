@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>貞享暦 世界模型</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    
+    <!-- Prop Types (Required for Recharts UMD) -->
+    <script src="https://unpkg.com/prop-types/prop-types.min.js"></script>
+
+    <!-- Recharts (Pinned to 2.10.0 for UMD stability) -->
+    <script src="https://unpkg.com/recharts@2.10.0/umd/Recharts.js"></script>
+    
+    <!-- Babel (JSX Transformer) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "HGMinchoE", "MS PMincho", "MS Mincho", serif;
+            background-color: #fcfbf9;
+            color: #292524; /* stone-800 */
+        }
+        /* Custom scrollbar to match the theme */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5f5f4; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6d3d1; 
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a29e; 
+        }
+        .font-sans {
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        .recharts-cartesian-grid-horizontal line, .recharts-cartesian-grid-vertical line {
+            stroke: #d6d3d1;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+        const { ComposedChart, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, ScatterChart, Scatter, ZAxis, ReferenceLine, Cell, Area } = Recharts;
+
+        // --- Icon Components (SVG embedded for standalone HTML) ---
+        const IconBase = ({ d, className, ...props }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width="24" height="24" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className} 
+                {...props}
+            >
+                {d}
+            </svg>
+        );
+
+        const Scroll = (props) => <IconBase d={<><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4" /><path d="M19 17V5a2 2 0 0 0-2-2H4" /></>} {...props} />;
+        const Star = (props) => <IconBase d={<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />} {...props} />;
+        const Info = (props) => <IconBase d={<><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>} {...props} />;
+        const ShieldCheck = (props) => <IconBase d={<><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></>} {...props} />;
+        const ShieldAlert = (props) => <IconBase d={<><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="M12 8v4" /><path d="M12 16h.01" /></>} {...props} />;
+        const ArrowRight = (props) => <IconBase d={<><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>} {...props} />;
+        const Moon = (props) => <IconBase d={<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />} {...props} />;
+        const Sliders = (props) => <IconBase d={<><line x1="4" x2="4" y1="21" y2="14" /><line x1="4" x2="4" y1="10" y2="3" /><line x1="12" x2="12" y1="21" y2="12" /><line x1="12" x2="12" y1="8" y2="3" /><line x1="20" x2="20" y1="21" y2="16" /><line x1="20" x2="20" y1="12" y2="3" /><line x1="2" x2="6" y1="14" y2="14" /><line x1="10" x2="14" y1="8" y2="8" /><line x1="18" x2="22" y1="16" y2="16" /></>} {...props} />;
+        const Globe = (props) => <IconBase d={<><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></>} {...props} />;
+        const Sigma = (props) => <IconBase d={<path d="M18 7H7l7 5-7 5h11" />} {...props} />;
+        const Sparkles = (props) => <IconBase d={<><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /><path d="M5 3v4" /><path d="M9 3v4" /><path d="M3 5h4" /><path d="M3 9h4" /></>} {...props} />;
+        const Feather = (props) => <IconBase d={<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />} {...props} />;
+        const Lock = (props) => <IconBase d={<><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>} {...props} />;
+        const MousePointer2 = (props) => <IconBase d={<path d="m12 6 7 13-5.5-1.5L8 19V6l4 0z" />} {...props} />;
+        const Eye = (props) => <IconBase d={<><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>} {...props} />;
+        const Award = (props) => <IconBase d={<><circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /></>} {...props} />;
+        const Clock = (props) => <IconBase d={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} {...props} />;
+        const History = (props) => <IconBase d={<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />} {...props} />;
+        const X = (props) => <IconBase d={<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>} {...props} />;
+        const CheckCircle2 = (props) => <IconBase d={<><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" /><path d="m9 12 2 2 4-4" /></>} {...props} />;
+        const Circle = (props) => <IconBase d={<circle cx="12" cy="12" r="10" />} {...props} />;
+        const Activity = (props) => <IconBase d={<path d="M22 12h-4l-3 9L9 3l-3 9H2" />} {...props} />;
+
+        // --- Demo constants ---
+
+        const DELTA_POS_THRESHOLD = 0.05;
+
+        // リーマン・ゼータ関数の非自明な零点（虚部が正の最初の5つ）
+        const ZETA_ZEROS = [
+          { id: 1, sigma: 0.5, t: 14.134725 },
+          { id: 2, sigma: 0.5, t: 21.022040 },
+          { id: 3, sigma: 0.5, t: 25.010858 },
+          { id: 4, sigma: 0.5, t: 30.424876 },
+          { id: 5, sigma: 0.5, t: 32.935062 }
+        ];
+
+        // --- Math Helpers ---
+
+        const complexPow = (base, expReal, expImag) => {
+          const lnBase = Math.log(base);
+          const mag = Math.pow(base, -expReal);
+          const angle = -expImag * lnBase;
+          return {
+            re: mag * Math.cos(angle),
+            im: mag * Math.sin(angle)
+          };
+        };
+
+        const yukawaKernel = (x, tau) => Math.exp(-Math.abs(x) / tau);
+
+        const getVonMangoldt = (n) => {
+          if (n === 1) return 0;
+          let temp = n;
+          let p = 0;
+          for (let i = 2; i * i <= temp; i++) {
+            if (temp % i === 0) {
+              p = i;
+              break;
+            }
+          }
+          if (p === 0) p = temp;
+          while (temp % p === 0) temp /= p;
+          return temp === 1 ? Math.log(p) : 0;
+        };
+
+        // 2点間の距離
+        const getDistance = (x1, y1, x2, y2) => {
+            return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+        };
+
+        // === 春海OSエンジン（δ_pos 判定の心臓部） ==================
+
+        function evaluatePrimeOs(radius, tau) {
+          const deltaPos = yukawaKernel(radius, tau);
+          const safe = deltaPos >= DELTA_POS_THRESHOLD;
+
+          let category;
+          if (deltaPos >= 0.8) {
+            category = {
+              label: '端の日までしっかり効いている',
+              desc: '窓の端の日もほぼ中心と同じ重みで効いています。観測を広く使った安定した暦です。'
+            };
+          } else if (deltaPos >= 0.2) {
+            category = {
+              label: 'ほどよい平均',
+              desc: '中心をやや重くしつつ、端の日もそこそこ効いています。一般的な改暦向きです。'
+            };
+          } else if (safe) {
+            category = {
+              label: 'ギリギリの設定',
+              desc: '窓の端の日の効きがかなり弱く、真ん中の数日に頼った暦です。全国配布には注意が必要です。'
+            };
+          } else {
+            category = {
+              label: '端の日をほぼ捨てている',
+              desc: '窓の中心付近だけに頼っており、少し未来に行くと暦が壊れる危険があります。Δ や τ を見直してください。'
+            };
+          }
+
+          return {
+            deltaPos,
+            safe,
+            category,
+          };
+        }
+
+        // --- Components ---
+
+        const MathText = ({ children, className = "", bold = false }) => (
+          <span className={`font-serif ${bold ? 'font-bold' : ''} italic ${className}`}>
+            {children}
+          </span>
+        );
+
+        // カスタムスライダー
+        const ControlSlider = ({ label, value, setValue, min, max, step, unit, highlight = false, onFocus }) => (
+          <div className={`mb-6 group ${highlight ? 'bg-stone-100/60 -mx-3 px-3 py-4 rounded-md border border-stone-200 shadow-sm' : 'py-2'} transition-all duration-300 touch-none relative overflow-hidden`}>
+            {highlight && <div className="absolute top-0 left-0 w-1 h-full bg-indigo-900/10"></div>}
+            <div className="flex justify-between items-end mb-4 relative z-10">
+              <label className={`text-sm md:text-xs font-serif font-bold tracking-widest flex items-center gap-2 ${highlight ? 'text-indigo-900' : 'text-stone-700'}`}>
+                {label}
+                {highlight && <span className="w-1.5 h-1.5 bg-indigo-900 rounded-full animate-pulse"></span>}
+              </label>
+              <span className={`text-base md:text-sm font-serif border-b px-2 min-w-[4rem] text-right font-bold tabular-nums transition-colors ${highlight ? 'text-indigo-900 border-indigo-900/30' : 'text-stone-800 border-stone-300'}`}>
+                {value}<span className="text-xs font-normal ml-0.5 text-stone-500">{unit}</span>
+              </span>
+            </div>
+            <div className="relative h-8 flex items-center group-hover:scale-[1.005] transition-transform">
+                <input
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={value}
+                onChange={(e) => {
+                    setValue(parseFloat(e.target.value));
+                    if (onFocus) onFocus();
+                }}
+                className="w-full h-12 absolute top-1/2 -translate-y-1/2 opacity-0 cursor-pointer z-20"
+                />
+                <div className="w-full h-1.5 bg-stone-200 rounded-full overflow-hidden pointer-events-none shadow-inner"></div>
+                <div 
+                    className={`absolute h-1.5 rounded-full pointer-events-none transition-all duration-75 ${highlight ? 'bg-indigo-900' : 'bg-stone-500'}`}
+                    style={{ width: `${((value - min) / (max - min)) * 100}%` }}
+                />
+                <div 
+                    className={`absolute h-6 w-6 bg-[#fcfbf9] border-2 rounded-full shadow-[0_2px_5px_rgba(0,0,0,0.25)] pointer-events-none transition-colors duration-150 flex items-center justify-center z-10 ${highlight ? 'border-indigo-900 group-hover:border-indigo-700' : 'border-stone-500 group-hover:border-stone-700'}`}
+                    style={{ left: `calc(${((value - min) / (max - min)) * 100}% - 12px)` }}
+                >
+                  <div className={`w-2 h-2 rounded-full ${highlight ? 'bg-indigo-900' : 'bg-stone-500'}`}></div>
+                </div>
+            </div>
+          </div>
+        );
+
+        const CustomTooltip = ({ active, payload }) => {
+          if (active && payload && payload.length) {
+            const data = payload[0].payload;
+            if (!data.wRaw) return null;
+
+            return (
+              <div className="bg-[#fcfbf9]/95 backdrop-blur-sm border border-stone-300/80 p-3 shadow-xl text-xs z-50 min-w-[140px] font-serif rounded-sm animate-in fade-in zoom-in-95 duration-100">
+                <div className="flex justify-between items-center mb-2 border-b border-stone-200 border-dashed pb-1">
+                  <span className="text-stone-500 font-bold text-[10px] tracking-widest">日次観測</span>
+                  <span className="text-stone-800 font-mono text-sm font-bold">Day {data.n}</span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-stone-500 text-[10px]">素数エネルギー</span>
+                    <span className="text-stone-700 font-mono">{data.wRaw.toFixed(3)}</span>
+                  </div>
+                  <div className="flex justify-between items-baseline bg-indigo-50/50 -mx-1 px-1 py-0.5 rounded-sm">
+                    <span className="text-indigo-900 font-bold text-[10px]">窓の重み付</span>
+                    <span className="text-indigo-900 font-mono font-bold">{data.weight ? data.weight.toFixed(3) : '0.000'}</span>
+                  </div>
+                  <div className="pt-1 border-t border-stone-100 flex justify-between text-[9px] text-stone-400 font-mono">
+                     <span>Re: {data.re ? data.re.toFixed(2) : '-'}</span>
+                     <span>Im: {data.im ? data.im.toFixed(2) : '-'}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          return null;
+        };
+
+        // Success Modal: 成就の儀（長期予測付き）
+        const SuccessModal = ({ onClose, deltaPos, worldSize }) => {
+          const estimatedError = Math.max(0.00, (0.8 - deltaPos) * (365 / worldSize) * 2.5).toFixed(3);
+          const isPerfect = estimatedError < 0.1;
+
+          return (
+            <div className="fixed inset-0 z-[200] flex items-center justify-center bg-stone-900/80 backdrop-blur-md animate-in fade-in duration-700 p-4 md:p-6 overflow-y-auto">
+              <div className="bg-[#fcfbf9] w-full max-w-md p-0 relative shadow-2xl text-center rounded-sm animate-in zoom-in-95 duration-500 border border-stone-300 my-auto">
+                <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-900 via-rose-700 to-indigo-900 z-10"></div>
+                
+                <div className="p-8 pb-6">
+                    <div className="mb-6 flex justify-center">
+                        <div className="w-20 h-20 bg-indigo-900 text-[#fcfbf9] rounded-full flex items-center justify-center shadow-lg ring-4 ring-indigo-100 animate-[bounce_3s_infinite]">
+                            <Award className="w-10 h-10" />
+                        </div>
+                    </div>
+
+                    <h2 className="text-2xl font-bold text-stone-800 tracking-[0.3em] mb-2 font-serif">
+                        貞享暦 成就
+                    </h2>
+                    <div className="h-px w-20 bg-rose-700 mx-auto mb-6 opacity-50"></div>
+
+                    <p className="text-sm text-stone-600 leading-loose mb-2 font-serif">
+                        天の理（ことわり）と地の観測が<br/>
+                        今、一つの暦として結ばれました。
+                    </p>
+                </div>
+
+                <div className="bg-stone-100 border-t border-b border-stone-200 p-5 font-serif text-left">
+                    <div className="flex items-center justify-center gap-2 mb-4 text-stone-500 text-xs tracking-widest font-bold">
+                        <Clock className="w-4 h-4" /> 未来予報シミュレーション
+                    </div>
+                    <div className="flex justify-between items-end px-2 mb-2">
+                        <div>
+                            <div className="text-[10px] text-stone-500">予測対象</div>
+                            <div className="text-sm font-bold text-stone-800">百年後の春分</div>
+                        </div>
+                        <div className="text-right">
+                            <div className="text-[10px] text-stone-500">予測誤差（朔望）</div>
+                            <div className={`text-2xl font-bold tabular-nums tracking-tighter ${isPerfect ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                {estimatedError}<span className="text-xs ml-1">日</span>
+                            </div>
+                        </div>
+                    </div>
+                    {isPerfect ? (
+                        <div className="w-full text-center mt-2 text-[10px] text-emerald-700 bg-emerald-50/50 py-2 px-3 rounded border border-emerald-100/50">
+                            極めて安定。永きに渡り季節を違えぬ名暦となるでしょう。
+                        </div>
+                    ) : (
+                        <div className="w-full text-center mt-2 text-[10px] text-amber-700 bg-amber-50/50 py-2 px-3 rounded border border-amber-100/50">
+                            やや不安定。数十年後に改暦が必要になるかもしれません。
+                        </div>
+                    )}
+                </div>
+
+                <div className="p-6">
+                    <button 
+                        onClick={onClose}
+                        className="w-full py-3 bg-stone-800 hover:bg-stone-700 text-[#fcfbf9] text-sm font-bold tracking-[0.2em] shadow-md transition-all active:scale-95 rounded-sm"
+                    >
+                        閉じる
+                    </button>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        // Intro Modal
+        const IntroModal = ({ onClose }) => {
+          const [tab, setTab] = useState('concept'); 
+
+          return (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/60 backdrop-blur-sm animate-in fade-in duration-500 font-serif p-4 md:p-6">
+              <div className="bg-[#fcfbf9] border border-stone-300 shadow-2xl rounded-sm w-full max-w-lg flex flex-col max-h-[85dvh] md:max-h-[90dvh] relative overflow-hidden animate-in zoom-in-95 duration-300">
+                <div className="absolute top-0 left-0 w-full h-1.5 bg-indigo-900 z-10"></div>
+                <div className="absolute inset-0 pointer-events-none opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/rice-paper.png')] z-0"></div>
+                
+                <div className="p-4 md:p-5 border-b border-stone-200 flex justify-between items-start bg-[#fcfbf9] shrink-0 relative z-10">
+                  <div>
+                    <h2 className="text-lg md:text-xl font-bold text-stone-800 flex items-center gap-2 tracking-widest mb-1">
+                      <span className="w-8 h-8 bg-indigo-900 text-[#fcfbf9] rounded-sm flex items-center justify-center shrink-0 shadow-sm">
+                        <Scroll className="w-5 h-5" />
+                      </span>
+                      貞享暦 世界模型
+                    </h2>
+                    <p className="text-xs text-stone-500 tracking-wider pl-1">渋川春海 天文方 謹製</p>
+                  </div>
+                  <button onClick={onClose} className="p-3 -mr-2 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-full transition-colors active:scale-90">
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+
+                <div className="flex border-b border-stone-200 bg-stone-50/50 shrink-0 relative z-10">
+                  <button 
+                    onClick={() => setTab('concept')}
+                    className={`flex-1 py-4 text-xs md:text-sm font-bold tracking-widest transition-all ${tab === 'concept' ? 'bg-[#fcfbf9] text-indigo-900 border-t-2 border-indigo-900' : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100/50'}`}
+                  >
+                    趣旨
+                  </button>
+                  <button 
+                    onClick={() => setTab('tutorial')}
+                    className={`flex-1 py-4 text-xs md:text-sm font-bold tracking-widest transition-all ${tab === 'tutorial' ? 'bg-[#fcfbf9] text-rose-800 border-t-2 border-rose-800' : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100/50'}`}
+                  >
+                    手引
+                  </button>
+                </div>
+
+                <div className="p-5 md:p-6 overflow-y-auto flex-1 text-sm text-stone-700 leading-loose overscroll-contain relative z-10">
+                  {tab === 'concept' && (
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+                      <div className="bg-stone-100/60 p-5 border border-stone-200 text-center shadow-inner relative text-sm rounded-sm">
+                        <span className="absolute top-2 left-2 text-stone-300 text-4xl opacity-20 font-serif">❝</span>
+                        このデモは、<br/>
+                        「有限の観測から暦＝世界モデルを立ち上げるとき、<br/>
+                        渋川春海が頭の中で踏んでいたステップ」を、<br/>
+                        そのままあなたの手で追体験するための装置です。
+                      </div>
+
+                      <div className="space-y-3">
+                        <h3 className="font-bold text-stone-900 border-b border-indigo-900/20 pb-1 inline-block text-base">
+                          暦 = 世界モデルとは
+                        </h3>
+                        <p className="text-sm">
+                          ここでは<strong>暦</strong>を、「世界の時間をマス目に切って、<br className="hidden md:inline" />
+                          <strong>一マス進めたときに現実がどう動くか</strong>を決めるルール（カレンダーOS）として扱います。
+                        </p>
+                      </div>
+
+                      <div className="space-y-3">
+                        <h3 className="font-bold text-stone-900 border-b border-indigo-900/20 pb-1 inline-block text-base">
+                          春海の考え方 = World Model OS そのもの
+                        </h3>
+                        <p className="text-sm">
+                          春海は、「世界モデル → 観測 → 採用判定」という型で考えていました。
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 text-xs md:text-sm">
+                          <div className="pl-3 border-l-2 border-stone-300 bg-stone-50/70 p-2 rounded-r-sm">
+                            <p className="font-bold text-stone-700 mb-1">春海の 3 ステップ</p>
+                            <p>① 「世界の骨組み」をまず仮定する。</p>
+                            <p>② 有限の観測データを骨組みに写し、ズレを測る。</p>
+                            <p>③ ズレが暴れない範囲で暦のルールを決める。</p>
+                          </div>
+                          <div className="pl-3 border-l-2 border-indigo-300 bg-indigo-50/60 p-2 rounded-r-sm">
+                            <p className="font-bold text-stone-700 mb-1">本デモでの対応</p>
+                            <p>① 素数の世界の地図 <MathText>ζ(s)</MathText> を土台に置く。</p>
+                            <p>② スライダー X・Δ・τ で観測範囲と窓を決め、評価する。</p>
+                            <p>③ <MathText>δ_pos</MathText> で安全余裕を判定する。</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <h3 className="font-bold text-stone-900 border-b border-indigo-900/20 pb-1 inline-block text-base">
+                          本装置の役目
+                        </h3>
+                        <p className="text-sm">
+                          春海のゴールは、<strong>「何十年たっても１日以上ズレない暦を決めること」</strong>です。<br/>
+                          本装置では、<MathText>δ_pos</MathText> でそのゴール達成度（安全余裕）を測ります。
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {tab === 'tutorial' && (
+                    <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300 pb-4">
+                      <p className="text-xs md:text-sm text-stone-500 mb-2 font-bold text-center">
+                        これからあなたは渋川春海になって、「暦＝世界モデル」を決める 3 ステップをなぞります。
+                      </p>
+                      
+                      <div className="flex gap-4 items-start group">
+                        <div className="flex-none w-8 h-8 border-2 border-stone-800 text-stone-800 text-sm flex items-center justify-center font-bold font-serif mt-1 bg-white group-hover:bg-stone-800 group-hover:text-white transition-colors">
+                          壱
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-stone-900 text-base border-b border-stone-200 inline-block mb-1">
+                            観測期間 (X) を決める
+                          </h4>
+                          <p className="text-sm mt-1 text-stone-600">
+                            春海の問い：<span className="underline decoration-dotted">「どれくらいの期間の空の動きを、一枚の暦としてまとめるべきか？」</span><br/>
+                            あなたの操作：左上の「X」を動かして、観測に使う日数を決めます。
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-4 items-start group">
+                        <div className="flex-none w-8 h-8 border-2 border-indigo-900 text-indigo-900 text-sm flex items-center justify-center font-bold font-serif mt-1 bg-white group-hover:bg-indigo-900 group-hover:text-white transition-colors">
+                          弐
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-stone-900 text-base border-b border-stone-200 inline-block mb-1">
+                            補正の窓 (Δ, τ) を調整する
+                          </h4>
+                          <p className="text-sm mt-1 text-stone-600">
+                            春海の問い：<span className="underline decoration-dotted">「どれくらいの幅でまとめて平均し、どれくらいなだらかに補正を入れるか？」</span><br/>
+                            あなたの操作：中央の「Δ」と「τ」を調整し、指標を{" "}
+                            <span className="text-emerald-700 font-bold bg-emerald-50 px-1 border border-emerald-100 whitespace-nowrap">
+                              安定 (STABLE)
+                            </span>{" "}
+                            にします。
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-4 items-start group">
+                        <div className="flex-none w-8 h-8 border-2 border-rose-800 text-rose-800 text-sm flex items-center justify-center font-bold font-serif mt-1 bg-white group-hover:bg-rose-800 group-hover:text-white transition-colors">
+                          参
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-stone-900 text-base border-b border-stone-200 inline-block mb-1">
+                            安全余裕 (δ_pos) を確かめる
+                          </h4>
+                          <p className="text-sm mt-1 text-stone-600">
+                            春海の問い：<span className="underline decoration-dotted">「この暦を日本中に配っても、長い時間スパンで破綻しないか？」</span><br/>
+                            あなたの操作：右側の理論パネルを見て、<MathText>δ_pos</MathText> が 0 を下回らない設定を探します。<br/>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="border border-stone-300 bg-stone-50/70 rounded-sm p-4 text-xs shadow-sm">
+                        <p className="font-bold text-stone-800 mb-2 text-center border-b border-stone-200 pb-1 text-sm">
+                          迷ったら、まずはここだけ
+                        </p>
+                        <ol className="list-decimal pl-5 space-y-2 text-xs md:text-sm text-stone-700">
+                          <li><strong>X</strong> を「ちょうど」の帯に合わせる。</li>
+                          <li><strong>Δ, τ</strong> を動かして、<strong>δ_pos</strong> を <strong>0.05 以上</strong> にする。</li>
+                          <li><strong>改暦チェックリスト</strong> が全部みどり色になったら、改暦ボタンを押す。</li>
+                        </ol>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 bg-stone-100 border-t border-stone-200 flex justify-between items-center shrink-0 safe-area-pb relative z-10 pb-6 md:pb-4">
+                  {tab === 'concept' ? (
+                     <button onClick={() => setTab('tutorial')} className="text-xs md:text-sm text-stone-500 hover:text-indigo-900 font-bold flex items-center gap-1 tracking-widest px-4 py-3 transition-colors active:scale-95">
+                       手引へ <ArrowRight className="w-4 h-4" />
+                     </button>
+                  ) : (
+                     <span className="text-xs text-stone-400 font-serif pl-2">準備完了</span>
+                  )}
+                  <button 
+                    onClick={onClose}
+                    className="group relative px-10 py-4 md:px-8 md:py-3 bg-indigo-900 hover:bg-indigo-800 text-[#fcfbf9] text-xs md:text-sm font-bold shadow-md transition-all tracking-[0.2em] active:scale-95 overflow-hidden rounded-sm"
+                  >
+                    <span className="relative z-10">起動</span>
+                    <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const App = () => {
+          // --- State ---
+          const [worldSize, setWorldSize] = useState(50);   
+          const [radius, setRadius] = useState(10);          
+          const [tau, setTau] = useState(4.0);              
+          const [sReal, setSReal] = useState(0.5);          
+          const [sImag, setSImag] = useState(14.13);        
+          
+          const [hoveredN, setHoveredN] = useState(null);
+          const [osLog, setOsLog] = useState('【案内】まず X を動かして、「カレンダーの期間」を決めてください。');
+          const [showDeltaDetails, setShowDeltaDetails] = useState(false);
+          const [showZetaMap, setShowZetaMap] = useState(false);
+          const [activePanel, setActivePanel] = useState('world'); 
+          const [showIntro, setShowIntro] = useState(true);
+          const [showSuccessModal, setShowSuccessModal] = useState(false);
+          
+          // Jokyo Mode State
+          const [isJokyoMode, setIsJokyoMode] = useState(false);
+
+          // --- Calculations ---
+
+          const centerIndex = useMemo(() => Math.round(worldSize / 2), [worldSize]);
+          const windowStart = Math.max(1, Math.round(centerIndex - radius));
+          const windowEnd = Math.min(worldSize, Math.round(centerIndex + radius));
+
+          const { deltaPos: minKernelValue, safe: isStable, category: deltaPosCategory } = useMemo(
+            () => evaluatePrimeOs(radius, tau),
+            [radius, tau]
+          );
+
+          const xCategory = useMemo(() => {
+            if (worldSize < 60) {
+              return {
+                level: 'short',
+                label: '短すぎる観測',
+                desc: '季節が一周していない可能性があります。'
+              };
+            }
+            if (worldSize <= 200) {
+              return {
+                level: 'good',
+                label: 'ちょうどよい観測',
+                desc: '季節の一周と年ごとのクセがバランスよく入っています。'
+              };
+            }
+            return {
+              level: 'long',
+              label: '長すぎる観測',
+              desc: '昔のクセまで混ざって暦がぼやけるかもしれません。'
+            };
+          }, [worldSize]);
+
+          // ζ(s)世界での距離計算
+          const nearestZeroDist = useMemo(() => {
+            let minDist = Infinity;
+            ZETA_ZEROS.forEach(z => {
+                const d = getDistance(sReal, sImag, z.sigma, z.t);
+                if (d < minDist) minDist = d;
+            });
+            return minDist;
+          }, [sReal, sImag]);
+
+          const hasGoodX = xCategory.level === 'good';
+          const hasSafeDeltaPos = isStable; 
+          const hasExploredS = useMemo(
+            () => Math.abs(sReal - 0.5) > 1e-6 || Math.abs(sImag - 14.13) > 1e-6,
+            [sReal, sImag]
+          );
+
+          const isReadyToAdopt = hasGoodX && hasSafeDeltaPos && hasExploredS;
+
+          const handlePrimeOSKernel = () => {
+            if (isReadyToAdopt) {
+              setOsLog(
+                isJokyoMode 
+                  ? '【改暦成就】江戸の空の観測から、日本中が何十年使っても季節や満月が１日以上ズレないと判定されました。貞享暦として採用可能です。' 
+                  : '【採用承認】今の観測セットと窓の設定で、「長期でも１日以上ズレが暴走しない暦」と判定されました。世界モデル OS として採用できます。'
+              );
+              setShowSuccessModal(true);
+            } else {
+              setOsLog(
+                `【採用却下】条件が満たされていません。チェックリストを全てクリアしてください。`
+              );
+            }
+          };
+
+          const handleToggleJokyoMode = () => {
+            if (!isJokyoMode) {
+              setWorldSize(120); 
+              setRadius(15);     
+              setTau(3.0);       
+              setSReal(0.5);
+              setSImag(21.02);   
+              setIsJokyoMode(true);
+              setOsLog('【貞享ノ儀】春海が実際に観測した868日の記録に基づき、最も安定したパラメータを復元しました。');
+            } else {
+              setIsJokyoMode(false);
+              setOsLog('【手動ノ儀】手動設定に戻りました。');
+            }
+          };
+
+          const onManualChange = () => {
+            if (isJokyoMode) setIsJokyoMode(false);
+          };
+
+          // --- Unified World Model ---
+          const worldData = useMemo(() => {
+            let sumRe = 0;
+            let sumIm = 0;
+            const points = [];
+            const kernelScale = 1.0; 
+
+            for (let n = 1; n <= worldSize; n++) {
+              const wRaw = getVonMangoldt(n);
+              const isPrimePower = wRaw > 0.001;
+              const dist = Math.abs(n - centerIndex);
+              const inWindow = dist <= radius;
+              const kappa = inWindow ? yukawaKernel(dist, tau) : 0;
+              const windowValue = kappa * kernelScale;
+              const weight = isPrimePower ? wRaw * kappa : 0;
+              const term = complexPow(n, sReal, sImag);
+              const contribRe = weight * term.re;
+              const contribIm = weight * term.im;
+
+              sumRe += contribRe;
+              sumIm += contribIm;
+
+              points.push({
+                n,
+                wRaw: isPrimePower ? wRaw : null,
+                weight: weight || null,
+                windowCurve: windowValue,
+                re: isPrimePower && weight !== 0 ? contribRe : null,
+                im: isPrimePower && weight !== 0 ? contribIm : null,
+                isInWindow: inWindow,
+              });
+            }
+            return { points, sumRe, sumIm };
+          }, [worldSize, radius, tau, sReal, sImag, centerIndex]);
+
+          return (
+            // h-[100dvh] でスマホのアドレスバー伸縮に対応
+            <div className="flex flex-col h-[100dvh] bg-[#fcfbf9] text-stone-800 font-serif overflow-hidden selection:bg-indigo-100 overscroll-none">
+              
+              <div className="absolute inset-0 pointer-events-none opacity-[0.05] bg-[url('https://www.transparenttextures.com/patterns/noise.png')] z-50 mix-blend-multiply animate-[pulse_8s_ease-in-out_infinite]"></div>
+
+              {showIntro && <IntroModal onClose={() => setShowIntro(false)} />}
+              {showSuccessModal && <SuccessModal onClose={() => setShowSuccessModal(false)} deltaPos={minKernelValue} worldSize={worldSize} />}
+
+              {/* Header */}
+              <header className="flex-none bg-[#1e293b] text-[#fcfbf9] border-b-4 border-indigo-900 z-20 shadow-md relative">
+                <div className="px-4 py-3 md:px-6 md:py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3 md:gap-4">
+                    <div className={`p-1.5 md:p-2 rounded-sm border transition-colors ${isJokyoMode ? 'bg-indigo-800 border-indigo-600 text-amber-100 shadow-[0_0_10px_rgba(79,70,229,0.5)]' : 'bg-stone-800 border-stone-600 text-stone-300'}`}>
+                       <div className="border border-current p-0.5"><Scroll className="w-4 h-4 md:w-5 md:h-5" /></div>
+                    </div>
+                    <div>
+                      <h1 className="text-lg md:text-xl font-bold tracking-[0.2em] flex items-center gap-3">
+                        貞享暦 世界模型 <span className="hidden md:inline text-stone-400 font-normal text-xs tracking-normal border border-stone-600 px-1 py-0.5 rounded-sm bg-stone-800/50">版一六八四</span>
+                      </h1>
+                      <p className="text-[10px] md:text-[10px] text-stone-400 tracking-widest mt-0.5 opacity-80">
+                        渋川春海 天文方 謹製 ─ <MathText>ζ</MathText>-World Model
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 md:gap-6">
+                    <div className={`hidden md:flex flex-col items-end text-[10px] leading-tight ${isJokyoMode ? 'opacity-100' : 'opacity-0'} transition-opacity duration-500`}>
+                       <span className="font-bold text-amber-200 flex items-center gap-1 tracking-widest animate-pulse"><Star className="w-3 h-3 fill-current"/> 貞享モード</span>
+                       <span className="text-indigo-300 tracking-wider">春海ノ設定</span>
+                    </div>
+
+                    <button 
+                      onClick={() => setShowIntro(true)}
+                      className="flex items-center gap-1.5 text-xs font-bold text-stone-400 hover:text-white transition-colors px-3 py-2 md:px-3 md:py-1 border-r border-stone-700 pr-3 md:pr-4"
+                    >
+                      <Info className="w-5 h-5 md:w-4 md:h-4" />
+                      <span className="hidden md:inline tracking-widest">手引</span>
+                    </button>
+
+                    <div className={`flex items-center gap-2 md:gap-3 px-2 py-1 md:px-3 md:py-1.5 rounded-sm border shadow-inner transition-all duration-700 ${isReadyToAdopt ? 'bg-emerald-900/60 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.2)]' : 'bg-stone-800 border-stone-700 opacity-60'}`}>
+                      {isReadyToAdopt ? <ShieldCheck className="w-5 h-5 md:w-4 md:h-4 text-emerald-300 animate-[pulse_3s_ease-in-out_infinite]" /> : <ShieldAlert className="w-5 h-5 md:w-4 md:h-4 text-stone-400" />}
+                      <div className="flex flex-col items-end leading-none">
+                        <span className={`text-[10px] md:text-[10px] font-bold ${isReadyToAdopt ? 'text-emerald-100' : 'text-stone-400'} tracking-[0.15em]`}>
+                          {isReadyToAdopt ? '採用可' : '未達'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Workflow bar */}
+                <div className="bg-[#f0eee9] border-t border-stone-300 px-3 py-2 text-xs text-stone-600 flex overflow-x-auto whitespace-nowrap scrollbar-hide shadow-inner">
+                   <span className="font-bold text-[10px] text-stone-400 uppercase tracking-widest mr-3 font-sans shrink-0 self-center border-r border-stone-300 pr-3">FLOW</span>
+                   <div className="flex gap-4 md:gap-8 items-center font-serif pr-4">
+                     <span className="flex items-center gap-2 font-bold group opacity-60 hover:opacity-100 transition-opacity cursor-default">
+                        <span className="w-5 h-5 rounded-full bg-stone-300 text-stone-700 flex items-center justify-center text-[10px] border border-stone-400 shrink-0 group-hover:bg-stone-800 group-hover:text-white transition-colors">壱</span> 観測 X
+                     </span>
+                     <ArrowRight className="w-3 h-3 text-stone-300 shrink-0" />
+                     <span className="flex items-center gap-2 font-bold group opacity-60 hover:opacity-100 transition-opacity cursor-default">
+                        <span className="w-5 h-5 rounded-full bg-indigo-200 text-indigo-800 flex items-center justify-center text-[10px] border border-indigo-300 shrink-0 group-hover:bg-indigo-900 group-hover:text-white transition-colors">弐</span> 窓と補正
+                     </span>
+                     <ArrowRight className="w-3 h-3 text-stone-300 shrink-0" />
+                     <span className="flex items-center gap-2 font-bold group opacity-60 hover:opacity-100 transition-opacity cursor-default">
+                        <span className="w-5 h-5 rounded-full bg-rose-200 text-rose-800 flex items-center justify-center text-[10px] border border-rose-300 shrink-0 group-hover:bg-rose-800 group-hover:text-white transition-colors">参</span> 採用判定
+                     </span>
+                   </div>
+                </div>
+              </header>
+
+              {/* Main Workspace */}
+              <div className="flex flex-1 overflow-hidden relative">
+                
+                {/* Sidebar Controls (Settings Panel on Mobile) */}
+                <aside className={`w-full md:w-80 bg-[#f5f4f1] border-r border-stone-300 overflow-y-auto flex-none z-10 absolute md:relative inset-0 md:inset-auto transition-opacity duration-200 ${window.innerWidth < 768 && activePanel !== 'settings' ? 'hidden opacity-0 pointer-events-none' : 'flex flex-col opacity-100'}`}>
+                  <div className="p-5 md:p-6 space-y-8 pb-32 md:pb-6 relative">
+                    
+                    <div className="absolute inset-0 pointer-events-none opacity-5 bg-[url('https://www.transparenttextures.com/patterns/rice-paper.png')]"></div>
+
+                    {/* Jokyo Mode Toggle */}
+                    <div className="bg-white/60 p-4 rounded-sm border border-stone-300 shadow-sm mb-4 relative z-10 hover:shadow-md transition-shadow group">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-full border ${isJokyoMode ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'bg-stone-100 text-stone-400 border-stone-200'}`}>
+                            <Moon className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-bold text-stone-800 tracking-widest flex items-center gap-1">貞享モード <span className="text-[9px] bg-stone-200 text-stone-600 px-1 rounded-sm font-sans">HISTORY</span></div>
+                            <div className="text-xs text-stone-500 font-sans">史実データに基づく復元</div>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={handleToggleJokyoMode}
+                          className={`w-12 h-6 rounded-full relative transition-colors duration-300 focus:outline-none border shadow-inner ${isJokyoMode ? 'bg-indigo-800 border-indigo-900' : 'bg-stone-300 border-stone-400'}`}
+                        >
+                          <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-[#fcfbf9] rounded-full shadow-sm transition-transform duration-300 ${isJokyoMode ? 'translate-x-6' : 'translate-x-0'}`}></div>
+                        </button>
+                      </div>
+                      
+                      {/* 史実解説（スマホ向けにインライン表示） */}
+                      {isJokyoMode && (
+                        <div className="mt-3 pt-3 border-t border-stone-200 text-[10px] text-stone-600 leading-relaxed animate-in slide-in-from-top-1 fade-in">
+                            <div className="flex items-center gap-1 font-bold mb-1 text-indigo-900"><History className="w-3 h-3"/> 史実メモ</div>
+                            春海は868日間の実測データを基に、中国の授時暦を日本の経度に合わせ改良しました。このモードはそのパラメータを再現します。
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Harumi's Goal Card */}
+                    <section className="relative z-10 mt-1 mb-4 group">
+                      <div className="bg-white/80 border border-stone-300 p-4 shadow-inner group-hover:bg-white transition-colors rounded-sm">
+                        <h2 className="text-xs font-bold text-stone-800 tracking-widest mb-1 flex items-center gap-2">
+                          <span className="w-1 h-3 bg-stone-400"></span> 春海のゴール
+                        </h2>
+                        <p className="text-xs text-stone-600 leading-relaxed pl-2">
+                          江戸の空を数年観測するだけで、<br/>
+                          ① 日本中どこでも使えて、<br/>
+                          ② 何十年たっても種まきや満月がズレない、<br/>
+                          そんな暦（時間のルール）を決めること。
+                        </p>
+                      </div>
+                    </section>
+
+                    {/* Step 1 */}
+                    <section className="relative z-10">
+                      <div className="flex items-center gap-2 mb-3 border-b border-stone-300 pb-2">
+                        <span className="flex items-center justify-center w-6 h-6 bg-stone-700 text-[#fcfbf9] text-xs font-bold rounded-sm shadow-sm">壱</span>
+                        <h2 className="text-base font-bold text-stone-800 tracking-widest">観測期間 (X)</h2>
+                      </div>
+                      <p className="text-xs text-stone-600 mb-4 leading-relaxed">
+                        <span className="text-stone-500">
+                          ・X が小さすぎると、季節の一周が見えず「今年だけの偶然か」が分かりません。<br/>
+                          ・X を大きくしすぎると、別の時代のクセまで混ざって暦がボケます。<br/>
+                          このデモでは、X を動かして「一枚の暦でまとめてよい長さ」を探します。
+                        </span>
+                      </p>
+                      <ControlSlider label="観測区間" value={worldSize} setValue={setWorldSize} min={20} max={365} step={5} unit="日" onFocus={onManualChange} />
+                      
+                      <div className="mt-2 flex items-start gap-2 text-xs">
+                        <span
+                          className={
+                            'px-2 py-0.5 rounded-full border font-semibold ' +
+                            (xCategory.level === 'good'
+                              ? 'border-emerald-700 text-emerald-800 bg-emerald-50'
+                              : xCategory.level === 'short'
+                              ? 'border-amber-700 text-amber-800 bg-amber-50'
+                              : 'border-rose-700 text-rose-800 bg-rose-50')
+                          }
+                        >
+                          {xCategory.label}
+                        </span>
+                        <span className="text-xs text-stone-600 leading-snug">
+                          {xCategory.desc}
+                        </span>
+                      </div>
+                    </section>
+
+                    {/* Step 2 */}
+                    <section className="relative z-10 mt-10">
+                      <div className="flex items-center gap-2 mb-3 border-b border-stone-300 pb-2">
+                        <span className="flex items-center justify-center w-6 h-6 bg-indigo-900 text-[#fcfbf9] text-xs font-bold rounded-sm shadow-sm">弐</span>
+                        <h2 className="text-base font-bold text-stone-800 tracking-widest">補正の窓 (Δ, τ)</h2>
+                      </div>
+                      <p className="text-xs text-stone-600 mb-4 leading-relaxed">
+                        <span className="text-stone-500">
+                          ※ Δ を大きくすると左のグラフで「濃い藍の区間」（水色の帯）が横に広がります。<br/>
+                          ※ τ を小さくするとオレンジの山が細く立ち、「中心の数日だけ」を強く見ます。<br/>
+                          ※ τ を大きくすると山が低く広がり、「帯全体」をなだらかに平均します。
+                        </span>
+                      </p>
+                      
+                      <ControlSlider label="補正幅 Δ" value={radius} setValue={setRadius} min={1} max={50} step={0.5} unit="日" highlight={true} onFocus={onManualChange} />
+                      <ControlSlider label="滑らかさ τ" value={tau} setValue={setTau} min={0.1} max={10} step={0.1} unit="" highlight={true} onFocus={onManualChange} />
+                      
+                      {/* δ_pos */}
+                      <section className="relative z-10 mt-6">
+                        <div
+                          className={`mt-1 flex justify-between items-center p-4 border-2 text-sm transition-colors duration-500 rounded-sm ${
+                            isStable
+                              ? 'bg-[#fcfbf9] border-emerald-700 text-emerald-900 shadow-md'
+                              : 'bg-[#fff5f5] border-rose-800 text-rose-900'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            {isStable ? (
+                              <ShieldCheck className="w-6 h-6 animate-[pulse_2s_infinite]" />
+                            ) : (
+                              <Activity className="w-5 h-5 animate-pulse" />
+                            )}
+                            <span className="font-bold tracking-widest">暦の余裕 (δ_pos)</span>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-mono font-bold text-lg border-b border-current px-1">
+                              {minKernelValue.toFixed(3)}
+                            </div>
+                            <div className="text-xs mt-0.5 font-semibold">
+                              {deltaPosCategory.label}
+                            </div>
+                          </div>
+                        </div>
+                        <p className="text-xs text-stone-500 mt-2 leading-tight text-right">
+                          端の日ですら <MathText>5%</MathText> 以上効いてほしいので、<br/>
+                          <MathText>δ_pos ≥ 0.05</MathText> を「安全」とみなします。<br />
+                        </p>
+                      </section>
+                    </section>
+
+                    {/* Step 3 */}
+                    <section className="relative z-10 mt-10">
+                      <div className="flex items-center gap-2 mb-3 border-b border-stone-300 pb-2">
+                        <span className="flex items-center justify-center w-6 h-6 bg-rose-800 text-[#fcfbf9] text-xs font-bold rounded-sm shadow-sm">参</span>
+                        <h2 className="text-base font-bold text-stone-800 tracking-widest">理論座標 (s)</h2>
+                      </div>
+                      <p className="text-xs text-stone-600 mb-4 leading-relaxed">
+                        <span className="text-stone-500">
+                          s は「その近くで暦を試す座標」で、この暦候補がそこで壊れないかを確かめます。
+                        </span>
+                      </p>
+                      <ControlSlider label="実部 σ (基準)" value={sReal} setValue={setSReal} min={0} max={1.5} step={0.1} unit="" onFocus={onManualChange} />
+                      <ControlSlider label="虚部 t (ズレ)" value={sImag} setValue={setSImag} min={0} max={50} step={0.01} unit="" onFocus={onManualChange} />
+                    </section>
+
+                    {/* 改暦チェックリスト */}
+                    <section className="relative z-10 mt-10 mb-4">
+                      <div className="flex items-center gap-2 mb-2 border-b border-stone-300 pb-1">
+                        <span className="flex items-center justify-center w-6 h-6 bg-stone-800 text-[#fcfbf9] text-xs font-bold rounded-sm shadow-sm">
+                          試
+                        </span>
+                        <h2 className="text-base font-bold text-stone-800 tracking-widest">改暦チェックリスト</h2>
+                      </div>
+                      <ul className="space-y-4 text-xs text-stone-700 bg-white/50 p-4 rounded-sm border border-stone-200">
+                        <li className="flex items-center gap-3 transition-colors duration-300">
+                          {hasGoodX ? <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" /> : <Circle className="w-6 h-6 text-stone-300 shrink-0" />}
+                          <span className={hasGoodX ? 'font-bold text-emerald-800' : ''}>X が推奨レンジ（60〜200 日）</span>
+                        </li>
+                        <li className="flex items-center gap-3 transition-colors duration-300">
+                          {hasSafeDeltaPos ? <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" /> : <Circle className="w-6 h-6 text-stone-300 shrink-0" />}
+                          <span className={hasSafeDeltaPos ? 'font-bold text-emerald-800' : ''}>δ_pos が 0.05 以上（端も有効）</span>
+                        </li>
+                        <li className="flex items-center gap-3 transition-colors duration-300">
+                          {hasExploredS ? <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" /> : <Circle className="w-6 h-6 text-stone-300 shrink-0" />}
+                          <span className={hasExploredS ? 'font-bold text-emerald-800' : ''}>s スライダーを動かして試行</span>
+                        </li>
+                      </ul>
+                    </section>
+
+                    {/* 上級者向け覚書 */}
+                    <div className="mt-4 text-xs">
+                      <button
+                        onClick={() => setShowDeltaDetails((v) => !v)}
+                        className="mb-2 inline-flex items-center gap-2 px-4 py-3 rounded-full border border-stone-300 bg-white/80 text-xs text-stone-700 hover:bg-stone-100 transition-colors w-full justify-center md:w-auto md:justify-start active:bg-stone-200"
+                      >
+                        <Info className="w-4 h-4" />
+                        <span>{showDeltaDetails ? '数式説明を閉じる' : '数式説明（上級者向）'}</span>
+                      </button>
+
+                      {showDeltaDetails && (
+                        <div className="border border-stone-300 shadow-inner leading-relaxed font-sans bg-white/70 rounded-sm p-4 animate-in slide-in-from-top-2">
+                          <p className="mb-2 text-stone-500">
+                            貞享暦の「有限の観測から暦を決める」操作は、ゼータ関数の明示公式を有限窓で正則化した世界モデルとして書き直せます。
+                          </p>
+                          <div className="pl-3 border-l-2 border-stone-300 space-y-2 text-stone-500 pt-1">
+                            <div>観測メモ <MathText>Λ(n)</MathText> → 素数の世界の「生データ」</div>
+                            <div>観測窓 (Δ, τ) → Yukawa カーネルによる平滑化</div>
+                            <div>
+                              <MathText>{'δ_pos := e^{-Δ/τ}'}</MathText> を安全余裕とし、
+                              <MathText>δ_pos ≥ 0.05</MathText> を判定ゲートにしています。
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </aside>
+
+                {/* Center Canvas */}
+                <main className="flex-1 flex flex-col md:flex-row relative bg-[#fcfbf9] overflow-hidden">
+                  
+                  {/* Mobile Tab Overlay */}
+                  {window.innerWidth < 768 && (
+                     <div className="absolute bottom-0 left-0 right-0 z-50 bg-[#fcfbf9]/95 backdrop-blur border-t border-stone-300 flex justify-around items-center shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)] pt-1">
+                       <button onClick={() => setActivePanel('settings')} className={`flex-1 py-4 flex flex-col items-center gap-1.5 active:scale-95 transition-transform ${activePanel === 'settings' ? 'text-indigo-900' : 'text-stone-400'}`}>
+                         <Sliders className="w-6 h-6" />
+                         <span className="text-[10px] font-bold uppercase tracking-widest">設定</span>
+                       </button>
+                       <button onClick={() => setActivePanel('world')} className={`flex-1 py-4 flex flex-col items-center gap-1.5 active:scale-95 transition-transform ${activePanel === 'world' ? 'text-indigo-900' : 'text-stone-400'}`}>
+                         <Globe className="w-6 h-6" />
+                         <span className="text-[10px] font-bold uppercase tracking-widest">観測</span>
+                       </button>
+                       <button onClick={() => setActivePanel('zeta')} className={`flex-1 py-4 flex flex-col items-center gap-1.5 active:scale-95 transition-transform ${activePanel === 'zeta' ? 'text-rose-800' : 'text-stone-400'}`}>
+                         <Sigma className="w-6 h-6" />
+                         <span className="text-[10px] font-bold uppercase tracking-widest">ζ世界</span>
+                       </button>
+                     </div>
+                  )}
+
+                  {/* Left Panel: Finite World View */}
+                  <div className={`flex-1 p-4 md:p-6 border-r border-stone-300 flex flex-col relative transition-opacity duration-300 overflow-y-auto ${window.innerWidth < 768 && activePanel !== 'world' ? 'hidden opacity-0 pointer-events-none' : 'flex opacity-100'} pb-28 md:pb-6`}>
+                    <div className="flex-none mb-6">
+                      <h3 className="text-lg font-bold text-stone-800 flex items-center gap-2 border-b-2 border-indigo-900/10 pb-2 inline-block">
+                        <span className="w-3 h-3 bg-indigo-900 rotate-45"></span>
+                        暦の観測データ
+                        <span className="text-stone-400 font-normal text-xs ml-2 font-serif opacity-50 hidden md:inline">(Ω, Λ(n))</span>
+                      </h3>
+                      <p className="text-xs md:text-sm text-stone-500 mt-2 leading-relaxed pl-4 border-l-2 border-stone-300">
+                        <span className="text-stone-400">
+                          ● 灰：観測された「ズレの元データ」素数エネルギー <MathText>Λ(n)</MathText>
+                        </span><br/>
+                        <span className="text-indigo-900 font-bold">
+                          ● 藍：貞享暦で実際に使う「フィルタ済みデータ」
+                        </span><br/>
+                        <span className="text-orange-700 font-bold text-sm">
+                          ― 朱：観測窓の形（どの時期をどれだけ重く見るか）
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="flex-1 min-h-[350px] relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart margin={{ top: 10, right: 10, bottom: 30, left: 10 }} data={worldData.points}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#a8a29e" opacity={0.2} />
+                          <XAxis 
+                            type="number" 
+                            dataKey="n" 
+                            domain={[0, worldSize]} 
+                            stroke="#78716c" 
+                            tick={{fontSize: 12, fill: '#78716c', fontFamily: 'serif'}}
+                            tickLine={false}
+                            axisLine={{ stroke: '#d6d3d1' }}
+                          />
+                          <YAxis 
+                            yAxisId="left"
+                            type="number" 
+                            dataKey="wRaw" 
+                            stroke="#78716c" 
+                            tick={{fontSize: 12, fill: '#78716c', fontFamily: 'serif'}}
+                            tickLine={false}
+                            axisLine={{ stroke: '#d6d3d1' }}
+                            label={{ value: '素数エネルギー Λ(n)', angle: -90, position: 'insideLeft', fill: '#a8a29e', fontSize: 12, offset: 0, fontFamily: 'serif' }}
+                          />
+                          <YAxis yAxisId="right" orientation="right" hide domain={[0, 1]} />
+                          
+                          <Tooltip cursor={{ strokeDasharray: '3 3', stroke: '#d6d3d1' }} content={<CustomTooltip />} wrapperStyle={{ zIndex: 100 }} />
+
+                          <ReferenceArea
+                            yAxisId="left"
+                            x1={windowStart}
+                            x2={windowEnd}
+                            stroke={undefined}
+                            fill="#e0f2fe"
+                            fillOpacity={0.4}
+                          />
+                          
+                          <Bar
+                            yAxisId="left"
+                            dataKey="wRaw"
+                            barSize={worldSize > 100 ? 2 : 6} 
+                            isAnimationActive={false}
+                          >
+                            {worldData.points.map((entry, index) => (
+                              <Cell
+                                key={`raw-${index}`}
+                                fill={entry.isInWindow ? '#e5e7eb' : '#f5f5f4'}
+                              />
+                            ))}
+                          </Bar>
+                          
+                          <Bar
+                            yAxisId="left"
+                            dataKey="weight"
+                            barSize={worldSize > 100 ? 2 : 6} 
+                            isAnimationActive={false}
+                          >
+                            {worldData.points.map((entry, index) => (
+                              <Cell
+                                key={`w-${index}`}
+                                fill={entry.isInWindow ? '#312e81' : '#9ca3af'}
+                              />
+                            ))}
+                          </Bar>
+
+                          <Area
+                            yAxisId="left"
+                            type="monotone"
+                            dataKey="windowCurve"
+                            stroke="#c2410c"
+                            strokeWidth={3} 
+                            fill="none"
+                            isAnimationActive={false}
+                            dot={false}
+                          />
+
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                      <div className="absolute bottom-2 right-2 text-xs text-stone-400 flex items-center gap-1.5 font-serif bg-white/60 px-3 py-1 border border-stone-200 pointer-events-none rounded-sm">
+                        <MousePointer2 className="w-4 h-4" />
+                        <span>図表操作可</span>
+                      </div>
+                    </div>
+                    
+                    <p className="mt-4 text-xs md:text-sm text-stone-600 leading-relaxed bg-white/50 p-3 border border-stone-200 rounded-sm">
+                      <span className="font-bold text-indigo-900">春海の視点：</span><br/>
+                      今の設定では、全体 <span className="font-mono">{worldSize}</span> 日ぶんの観測メモのうち、
+                      中央付近の <span className="font-mono">{windowStart}〜{windowEnd}</span> 日を
+                      <span className="font-bold">一番重く</span>使っています（濃い藍色の棒）。<br />
+                      この帯の中に一年を通したズレのパターンが十分に入っていて、かつ平均のしかた（τ）が極端でないとき、長期にズレない暦を狙える土台ができます。
+                    </p>
+                  </div>
+
+                  {/* Connector */}
+                  <div className="hidden md:flex flex-col justify-center items-center w-12 bg-stone-50/50 border-r border-stone-300 z-10">
+                    <div className="p-1.5 rounded-full border border-stone-300 bg-white shadow-sm text-stone-400">
+                       <ArrowRight className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  {/* Right Panel: Zeta Domain View */}
+                  <div className={`flex-1 p-4 md:p-6 flex flex-col relative bg-[#f5f4f1] overflow-y-auto ${window.innerWidth < 768 && activePanel !== 'zeta' ? 'hidden opacity-0 pointer-events-none' : 'flex opacity-100'} pb-28 md:pb-6`}>
+                    
+                    {/* OS Action Area */}
+                    <div className="flex flex-col items-start gap-4 mb-8 z-10 relative">
+                      <div>
+                        <h3 className="text-lg font-bold text-stone-800 flex items-center gap-2 border-b-2 border-rose-800/10 pb-2 inline-block">
+                          <span className="w-3 h-3 bg-rose-800 rotate-45"></span>
+                          ζ 世界での現在地
+                          <span className="text-stone-400 font-normal text-xs ml-2 font-serif opacity-50 hidden md:inline"><MathText>F_ζ(s)</MathText></span>
+                        </h3>
+                        <p className="text-xs md:text-sm text-stone-500 mt-2">
+                          赤い点の位置が、この暦の立ち位置を表します。
+                        </p>
+                      </div>
+                      
+                      <div className={`w-full bg-[#fcfbf9] border border-stone-300 shadow-sm p-6 relative overflow-hidden group transition-all duration-500 rounded-sm ${isReadyToAdopt ? 'shadow-lg border-emerald-900/30' : ''}`}>
+                         <div className="absolute top-0 right-0 w-8 h-8 bg-stone-100 -rotate-45 translate-x-4 -translate-y-4 border border-stone-200"></div>
+
+                        <div className="flex flex-col gap-6 relative z-10">
+                          <button
+                            onClick={handlePrimeOSKernel}
+                            disabled={!isReadyToAdopt}
+                            className={`
+                              w-full py-4 text-base font-bold flex items-center justify-center gap-3 transition-all flex-none border-2 rounded-sm relative overflow-hidden
+                              ${isReadyToAdopt 
+                                ? 'bg-stone-800 text-[#fcfbf9] border-stone-800 hover:bg-stone-700 shadow-lg transform active:scale-95' 
+                                : 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed opacity-70'}
+                            `}
+                          >
+                            {isReadyToAdopt && <div className="absolute inset-0 bg-white/20 animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]"></div>}
+                            {isReadyToAdopt ? <Feather className="w-5 h-5 relative z-10" /> : <Lock className="w-5 h-5 relative z-10" />}
+                            <span className="tracking-[0.2em] relative z-10">採用ノ儀</span>
+                          </button>
+                          
+                          <div className="border-t border-stone-200 pt-4">
+                            <span className="text-xs md:text-sm text-stone-600 leading-relaxed font-serif block">
+                                {isReadyToAdopt 
+                                ? <span className="text-emerald-800 font-bold flex items-start gap-2"><Sparkles className="w-5 h-5 text-emerald-500 animate-pulse mt-0.5 shrink-0"/> 準備万端。採用審査を実行できます。</span>
+                                : <span className="flex items-start gap-2 text-stone-500"><ShieldAlert className="w-5 h-5 text-stone-400 mt-0.5 shrink-0"/> 条件未達。チェックリストを全てクリアしてください。</span>}
+                            </span>
+                          </div>
+                        </div>
+
+                        {osLog && (
+                          <div className={`mt-5 text-xs font-mono p-4 border-l-4 bg-white/50 ${isReadyToAdopt ? 'border-emerald-700 text-emerald-900 bg-emerald-50/30' : 'border-stone-400 text-stone-600 bg-stone-100/50'} animate-in fade-in slide-in-from-top-1 shadow-inner rounded-sm leading-relaxed`}>
+                            <span className="opacity-50 mr-2 font-bold">》</span>{osLog}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Main Embedding Chart */}
+                    <div className="h-[40vh] md:h-64 relative shrink-0 my-2 bg-[#fcfbf9] border border-stone-300 p-2 shadow-sm overflow-hidden">
+                      {!showZetaMap ? (
+                        // ★デフォルト：シンプルカードだけ★
+                        <div className="w-full h-full flex flex-col justify-between p-4">
+                          <div>
+                            <h3 className="text-sm font-bold text-stone-800 flex items-center gap-2">
+                              <Globe className="w-4 h-4" />
+                              ζ 世界の地図（上級者向け）
+                            </h3>
+                            <p className="mt-3 text-xs text-stone-600 leading-relaxed">
+                              ここでは「素数の世界の地図」<MathText>ζ(s)</MathText> の上で、
+                              いまの暦設定がどのあたりを試しているかを点の形で描きます。<br/>
+                              安全かどうかの判定そのものは、左の <MathText>δ_pos</MathText> だけで行います。
+                              図が難しければ、このまま開かなくてもかまいません。
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => setShowZetaMap(true)}
+                            className="mt-4 inline-flex items-center gap-2 self-start px-5 py-3 text-xs rounded-full border border-indigo-700 text-indigo-800 hover:bg-indigo-50 transition-colors active:scale-95 shadow-sm font-bold"
+                          >
+                            <Eye className="w-4 h-4" />
+                            ζ の図をひらく
+                          </button>
+                        </div>
+                      ) : (
+                        // ★上級モード：元の ScatterChart + 「図をとじる」★
+                        <>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" opacity={0.5} />
+                              <XAxis 
+                                type="number" 
+                                dataKey="re" 
+                                stroke="#a8a29e" 
+                                tick={{fontSize: 12, fill: '#78716c', fontFamily: 'serif'}}
+                                tickLine={false}
+                                axisLine={{ stroke: '#d6d3d1' }}
+                                label={{ value: '横軸 (Re)', position: 'insideBottom', offset: -10, fill: '#78716c', fontSize: 12, fontFamily: 'serif' }}
+                              />
+                              <YAxis 
+                                type="number" 
+                                dataKey="im" 
+                                stroke="#a8a29e" 
+                                tick={{fontSize: 12, fill: '#78716c', fontFamily: 'serif'}}
+                                tickLine={false}
+                                axisLine={{ stroke: '#d6d3d1' }}
+                                label={{ value: '縦軸 (Im)', angle: -90, position: 'insideLeft', fill: '#78716c', fontSize: 12, fontFamily: 'serif' }}
+                              />
+                              <ZAxis type="number" dataKey="w" range={[50, 200]} /> 
+                              <Tooltip cursor={{ strokeDasharray: '3 3', stroke: '#d6d3d1' }} content={<CustomTooltip />} wrapperStyle={{ zIndex: 100 }} />
+                              <ReferenceLine x={0} stroke="#d6d3d1" strokeWidth={1} />
+                              <ReferenceLine y={0} stroke="#d6d3d1" strokeWidth={1} />
+                              <Scatter 
+                                data={worldData.points} 
+                                onMouseEnter={(data) => setHoveredN(data.n)}
+                                onMouseLeave={() => setHoveredN(null)}
+                                onClick={(data) => setHoveredN(data.n === hoveredN ? null : data.n)}
+                              >
+                                {worldData.points.map((entry, index) => (
+                                  <Cell 
+                                    key={`cell-${index}`} 
+                                    fill={entry.n === hoveredN ? '#1c1917' : '#be123c'} 
+                                    fillOpacity={entry.n === hoveredN ? 1 : 0.6}
+                                    stroke={entry.n === hoveredN ? '#1c1917' : 'none'}
+                                    strokeWidth={2}
+                                  />
+                                ))}
+                              </Scatter>
+                            </ScatterChart>
+                          </ResponsiveContainer>
+                          <div className="absolute bottom-3 right-3 bg-white/80 border border-stone-200 px-3 py-1 shadow-sm backdrop-blur-sm pointer-events-none rounded-sm">
+                              <div className="text-[9px] text-stone-400 tracking-widest mb-0.5 font-bold">
+                                Yukawa 窓つき <MathText>-ζ&apos;/ζ(s)</MathText> 近似
+                              </div>
+                              <div className="font-mono text-xs text-rose-900 font-bold">
+                                {worldData.sumRe.toFixed(2)} + {worldData.sumIm.toFixed(2)}i
+                              </div>
+                           </div>
+                          <div className="absolute bottom-3 left-3 bg-white/80 border border-stone-200 px-3 py-1 shadow-sm backdrop-blur-sm pointer-events-none max-w-[65%] rounded-sm">
+                           <p className="text-[10px] text-stone-600 leading-tight">
+                             ● 赤い点 = 日々のズレの寄与<br/>
+                             ● 右下の合計値 = 全体のズレ近似<br/>
+                           </p>
+                          </div>
+                          
+                          <button
+                            onClick={() => setShowZetaMap(false)}
+                            className="absolute top-2 right-2 inline-flex items-center gap-1 px-4 py-2 rounded-full bg-white/90 border border-stone-300 text-xs text-stone-600 hover:bg-stone-100 shadow-sm transition-colors active:scale-95"
+                          >
+                            <X className="w-4 h-4" />
+                            図をとじる
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Zeta World Reference Inset */}
+                    <section className="flex-none min-h-[140px] md:min-h-[120px] p-3 bg-[#fcfbf9] border border-stone-300 flex flex-row gap-4 shadow-sm mb-20 md:mb-0">
+                      <div className="w-1/3 md:flex-1 relative">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ScatterChart margin={{ top: 5, right: 5, bottom: 5, left: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                            <XAxis type="number" dataKey="sigma" domain={[0, 1.2]} hide />
+                            <YAxis type="number" dataKey="t" domain={[0, 40]} hide />
+                            <Tooltip cursor={false} content={() => null} />
+                            <ReferenceLine x={0.5} stroke="#f97316" strokeDasharray="4 4" />
+                            <Scatter
+                              data={ZETA_ZEROS}
+                              fill="#312e81"
+                              shape={(props) => (
+                                <text x={props.cx} y={props.cy + 3} textAnchor="middle" fill="#312e81" fontSize={12} fontWeight="bold" fontFamily="serif">零</text>
+                              )}
+                            />
+                            <Scatter
+                              data={[{ sigma: sReal, t: sImag }]}
+                              fill="#e11d48"
+                              shape="circle"
+                            />
+                          </ScatterChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div className="w-2/3 md:w-2/3 text-xs text-stone-600 flex flex-col justify-center gap-2 font-serif">
+                        <div className="font-bold text-stone-800 mb-1 border-b border-stone-200 pb-1">
+                          現在地 s：春海ノ視点（<MathText>ζ</MathText> 世界）
+                        </div>
+                        <div className="flex justify-between items-end border-b border-dashed border-stone-300 pb-1 mb-1">
+                            <span className="text-[10px] text-stone-500">最近接零点距離</span>
+                            <span className={`font-mono font-bold ${nearestZeroDist < 0.5 ? 'text-rose-600 animate-pulse' : 'text-stone-800'}`}>
+                                {nearestZeroDist.toFixed(3)}
+                            </span>
+                        </div>
+                        <p className="text-[10px] text-stone-500 leading-tight">
+                          零点（<span className="text-indigo-900 font-bold">零</span>）に近づくほど、理論上の緊張感が高まります。
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="w-2.5 h-2.5 rounded-full bg-rose-600 border border-rose-700"></span>
+                          <span>現在地 <MathText>{'s'}</MathText></span>
+                        </div>
+                      </div>
+                    </section>
+
+                  </div>
+
+                </main>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
