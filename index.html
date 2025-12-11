@@ -681,11 +681,21 @@
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 md:gap-6">
-                    <div className={`hidden md:flex flex-col items-end text-[10px] leading-tight ${isJokyoMode ? 'opacity-100' : 'opacity-0'} transition-opacity duration-500`}>
-                       <span className="font-bold text-amber-200 flex items-center gap-1 tracking-widest animate-pulse"><Star className="w-3 h-3 fill-current"/> 貞享モード</span>
-                       <span className="text-indigo-300 tracking-wider">春海ノ設定</span>
-                    </div>
+                 <div className="flex items-center gap-2 md:gap-6">
+                   <div
+                     className={`hidden md:flex flex-col items-end text-[10px] leading-tight ${
+                       isJokyoMode ? 'opacity-100' : 'opacity-0'
+                     } transition-opacity duration-500`}
+                   >
+                     <span className="font-bold text-amber-200 flex items-center gap-1 tracking-widest animate-pulse whitespace-nowrap">
+                       <Star className="w-3 h-3 fill-current" /> 貞享モード
+                     </span>
+                     <span className="text-indigo-300 tracking-wider whitespace-nowrap">
+                       春海ノ設定
+                     </span>
+                   </div>
+                 </div>
+
 
                     <button 
                       onClick={() => setShowIntro(true)}
@@ -1277,4 +1287,5 @@
         root.render(<App />);
     </script>
 </body>
+
 </html>
